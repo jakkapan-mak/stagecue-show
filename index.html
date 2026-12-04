@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StageCue — โปรแกรมเปิด Sound ละครเวที</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=16" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header / Transport Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">🎭</div>
+        <div>
+          <input id="showTitleInput" class="show-title-input" type="text" value="ชื่อเรื่องละครเวที (Untitled Show)" aria-label="ชื่อการแสดง" />
+          <div class="brand-sub">StageCue • Theatre Sound Cue System</div>
+        </div>
+      </div>
+
+      <div class="transport-controls">
+        <button id="goBtn" class="btn btn-go" title="เล่นคิวที่เลือก และเลื่อนไปคิวถัดไป (Spacebar)">
+          <span class="btn-label">GO</span>
+          <span class="kbd">SPACE</span>
+        </button>
+        <button id="pauseAllBtn" class="btn btn-secondary" title="พัก/เล่นต่อ ทุกเสียงที่กำลังเล่น (P)">
+          <span>⏸ Pause</span>
+          <span class="kbd">P</span>
+        </button>
+        <button id="fadeAllBtn" class="btn btn-warning" title="ค่อยๆ เบาเสียงทั้งหมดลงจนดับ (F)">
+          <span>↘ Fade All</span>
+          <span class="kbd">F</span>
+        </button>
+        <button id="panicBtn" class="btn btn-panic" title="หยุดทุกเสียงทันที (Esc)">
+          <span>⏹ PANIC</span>
+          <span class="kbd">ESC</span>
+        </button>
+      </div>
+
+      <div class="master-section">
+        <div class="show-timer-box" title="จับเวลาการแสดง">
+          <div class="timer-top">
+            <span class="timer-label">SHOW TIME</span>
+            <span id="wallClockText" class="wall-clock">--:--</span>
+          </div>
+          <div class="timer-row">
+            <span id="showTimerText" class="show-timer-val">00:00:00</span>
+            <button id="timerToggleBtn" class="icon-btn" title="เริ่ม/พักจับเวลาการแสดง">▶</button>
+            <button id="timerResetBtn" class="icon-btn" title="รีเซ็ตเวลา">↺</button>
+          </div>
+        </div>
+
+        <div class="master-vol-wrap">
+          <div class="master-vol-header">
+            <span>MASTER</span>
+            <span id="masterVolText">100%</span>
+          </div>
+          <input id="masterVolSlider" type="range" min="0" max="150" value="100" />
+          <div class="meter-track" title="ระดับเสียงขาออก">
+            <div id="masterMeterFill" class="meter-fill"></div>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <select id="themeSelect" class="theme-select" title="เปลี่ยนธีมหน้าจอ" aria-label="เปลี่ยนธีมหน้าจอ">
+            <option value="glass">🎛️ Studio Glass</option>
+            <option value="gold">🎭 Broadway Gold</option>
+            <option value="neon">⚡ Midnight Neon</option>
+            <option value="minimal">🌑 Minimal Dark</option>
+          </select>
+          <button id="showModeBtn" class="btn btn-outline" title="ล็อกการแก้ไขระหว่างแสดงจริง">
+            🔓 Edit Mode
+          </button>
+          <button id="exportBtn" class="btn btn-outline btn-icon-pad" title="บันทึกโปรเจกต์เป็นไฟล์ .json">
+            💾
+          </button>
+          <label class="btn btn-outline btn-icon-pad file-btn" title="เปิดไฟล์โปรเจกต์ .json">
+            📂
+            <input id="importInput" type="file" accept=".json" hidden />
+          </label>
+        </div>
+      </div>
+    </header>
+
+    <!-- Dedicated BGM / Underscore Deck -->
+    <section id="bgmDropZone" class="bgm-deck">
+      <div class="bgm-left">
+        <span class="bgm-badge">🎵 BGM คลอทั้งเรื่อง</span>
+        <span id="bgmTrackName" class="bgm-track-name">ยังไม่ได้เลือกเพลงคลอ (ลากไฟล์มาวางได้หลายเพลง)</span>
+        <span id="bgmTimeText" class="bgm-time">00:00 / 00:00</span>
+      </div>
+
+      <div class="bgm-controls">
+        <label class="btn btn-outline btn-sm file-btn" title="เลือกไฟล์เพลงคลอ (เลือกได้หลายไฟล์)">
+          + เพลงคลอ
+          <input id="bgmFileInput" type="file" accept="audio/*" multiple hidden />
+        </label>
+        <button id="bgmPlayBtn" class="btn btn-primary btn-sm" disabled>▶ เล่นคลอ</button>
+        <button id="bgmNextBtn" class="btn btn-outline btn-sm" title="เปลี่ยนไปเพลงคลอถัดไปแบบ Crossfade" disabled>⏭</button>
+        <button id="bgmStopBtn" class="btn btn-outline btn-sm" title="หยุดเพลงคลอ" disabled>⏹</button>
+        <button id="bgmDuckBtn" class="btn btn-warning btn-sm" title="หรี่เสียงเพลงคลอลงชั่วคราว (D)" disabled>
+          🔉 หรี่ <span class="kbd">D</span>
+        </button>
+        <button id="bgmPlaylistToggleBtn" class="btn btn-outline btn-sm" title="เปิด/ปิดรายการเพลงคลอ">
+          📜 (<span id="bgmCountText">0</span>)
+        </button>
+        <label class="bgm-check" title="หรี่เพลงคลออัตโนมัติเมื่อมีคิวเสียงอื่นเล่นอยู่">
+          <input id="bgmAutoDuck" type="checkbox" checked />
+          <span>Auto-Duck</span>
+        </label>
+        <label class="bgm-check" title="สุ่มลำดับเพลงคลอ">
+          <input id="bgmShuffle" type="checkbox" />
+          <span>สุ่ม</span>
+        </label>
+        <label class="bgm-check" title="เล่นวนซ้ำทั้งเพลย์ลิสต์">
+          <input id="bgmLoop" type="checkbox" checked />
+          <span>Loop</span>
+        </label>
+        <div class="bgm-vol-wrap">
+          <span>Vol: <strong id="bgmVolText">60%</strong></span>
+          <input id="bgmVolSlider" type="range" min="0" max="100" value="60" />
+        </div>
+      </div>
+
+      <!-- Expandable BGM Playlist Drawer -->
+      <div id="bgmPlaylistDrawer" class="bgm-playlist-drawer hidden">
+        <div class="bgm-playlist-header">
+          <span>รายการเพลงคลอ (คลิกเพื่อสลับเพลงแบบ Crossfade ทันที)</span>
+          <button id="bgmClearListBtn" class="btn btn-outline btn-sm btn-danger-text edit-only">ล้างเพลย์ลิสต์</button>
+        </div>
+        <div id="bgmPlaylistItems" class="bgm-playlist-items"></div>
+      </div>
+    </section>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Left/Center: Cue List -->
+      <section class="cue-panel">
+        <div class="panel-toolbar">
+          <div class="toolbar-left">
+            <h2>Cue List</h2>
+            <span id="activeCountBadge" class="badge">0 กำลังเล่น</span>
+          </div>
+          <div class="toolbar-right">
+            <button id="syncOfflineBtn" class="btn btn-outline" title="โหลดเสียงทั้งหมดเก็บไว้ในเครื่อง เผื่อเน็ตหลุดระหว่างแสดง">
+              📥 Sync Offline
+            </button>
+            <label class="btn btn-primary file-btn">
+              + เพิ่มไฟล์เสียง (MP3/WAV)
+              <input id="addAudioInput" type="file" accept="audio/*" multiple hidden />
+            </label>
+            <button id="clearAllBtn" class="btn btn-outline btn-danger-text" title="ล้างคิวทั้งหมด">
+              🗑 ล้างคิว
+            </button>
+          </div>
+        </div>
+
+        <!-- Active Playing Strip -->
+        <div id="nowPlayingBar" class="now-playing-bar hidden">
+          <span class="np-label">ON AIR:</span>
+          <div id="nowPlayingChips" class="np-chips"></div>
+        </div>
+
+        <!-- Cue Table -->
+        <div id="cueDropZone" class="cue-table-wrap">
+          <table class="cue-table">
+            <thead>
+              <tr>
+                <th style="width: 54px;">คิว</th>
+                <th>ชื่อคิว / โน้ตบทพูด</th>
+                <th style="width: 96px;">เวลา</th>
+                <th style="width: 60px;">ดัง</th>
+                <th style="width: 82px;">Fade</th>
+                <th style="width: 158px;">ควบคุม</th>
+              </tr>
+            </thead>
+            <tbody id="cueListBody"></tbody>
+          </table>
+
+          <div id="emptyCueState" class="empty-state">
+            <div class="empty-icon">🎧</div>
+            <h3>ยังไม่มีคิวเสียงในรายการ</h3>
+            <p>ลากไฟล์เสียง (MP3, WAV, OGG, M4A) มาวางที่นี่ได้เลย หรือกดปุ่ม <strong>+ เพิ่มไฟล์เสียง</strong> ด้านบน</p>
+            <p class="hint">หากต้องการลองใช้งานทันที กดปุ่ม <strong>✨ โหลดเสียงตัวอย่าง</strong></p>
+          </div>
+        </div>
+
+        <footer class="cue-footer">
+          <span>คีย์ลัด: <code>Space</code> = GO | <code>↑/↓</code> = เลือกคิว | <code>P</code> = Pause | <code>F</code> = Fade All | <code>Esc</code> = Panic | <code>1-9</code> = Soundboard</span>
+          <span id="saveStatusText" class="save-status">บันทึกอัตโนมัติในเบราว์เซอร์</span>
+        </footer>
+      </section>
+
+      <!-- Right Sidebar: Tabbed Inspector & Soundboard -->
+      <aside class="side-panel">
+        <div class="side-tabs" role="tablist">
+          <button type="button" id="tabInspectorBtn" class="side-tab active" role="tab" aria-selected="true">
+            🎛️ ตั้งค่าคิว
+          </button>
+          <button type="button" id="tabSoundboardBtn" class="side-tab" role="tab" aria-selected="false">
+            🎹 Soundboard (1–9)
+          </button>
+        </div>
+
+        <!-- Cue Inspector -->
+        <section id="inspectorCard" class="inspector-card">
+          <div class="card-header">
+            <h3>ตั้งค่าคิว (Cue Inspector)</h3>
+            <span id="inspectorCueNum" class="badge-muted">ไม่ได้เลือก</span>
+          </div>
+
+          <div id="inspectorEmpty" class="inspector-empty">
+            คลิกเลือกคิวจากตารางด้านซ้าย เพื่อปรับแต่งเสียง, Fade, Loop และโน้ตกำกับบท
+          </div>
+
+          <form id="inspectorForm" class="inspector-form hidden">
+            <div class="form-row two-col">
+              <label>
+                <span>เลขคิว</span>
+                <input id="inspNumber" type="text" placeholder="Q1" />
+              </label>
+              <label>
+                <span>สีแท็ก</span>
+                <select id="inspColor">
+                  <option value="none">ปกติ (เทา)</option>
+                  <option value="blue">ฉาก / บรรยากาศ (ฟ้า)</option>
+                  <option value="green">เพลงประกอบ (เขียว)</option>
+                  <option value="amber">เอฟเฟกต์ (ส้ม)</option>
+                  <option value="red">คิวสำคัญ (แดง)</option>
+                  <option value="purple">เสียงพูด / V.O. (ม่วง)</option>
+                </select>
+              </label>
+            </div>
+
+            <label>
+              <span>ชื่อคิว</span>
+              <input id="inspName" type="text" placeholder="เช่น เสียงฝนตกเปิดฉาก" />
+            </label>
+
+            <label>
+              <span>โน้ตกำกับคิว / บทพูดที่ต้องกด</span>
+              <textarea id="inspNotes" rows="2" placeholder="เช่น รอตัวละครพูดว่า 'คืนนี้ฝนคงตกหนัก' แล้วกด GO"></textarea>
+            </label>
+
+            <!-- Audio Trim (Start / End Time) -->
+            <div class="trim-box">
+              <div class="trim-header">
+                <span>✂️ เลือกช่วงเวลาที่เล่น</span>
+                <span id="inspTrimSummary" class="badge-muted">00:00 → จบเพลง</span>
+              </div>
+              <div class="form-row two-col">
+                <label>
+                  <span>เริ่มที่ (วินาที)</span>
+                  <input id="inspStartTime" type="number" min="0" step="0.5" value="0" />
+                </label>
+                <label>
+                  <span>จบที่ (วินาที, 0 = จนจบ)</span>
+                  <input id="inspEndTime" type="number" min="0" step="0.5" value="0" />
+                </label>
+              </div>
+              <div class="trim-sliders">
+                <input id="inspStartSlider" type="range" min="0" max="100" step="0.5" value="0" title="เลื่อนจุดเริ่มต้น" />
+                <input id="inspEndSlider" type="range" min="0" max="100" step="0.5" value="100" title="เลื่อนจุดจบ" />
+              </div>
+            </div>
+
+            <label>
+              <span>ความดัง: <strong id="inspVolVal">100%</strong></span>
+              <input id="inspVol" type="range" min="0" max="150" value="100" />
+            </label>
+
+            <div class="form-row two-col">
+              <label>
+                <span>Fade In (วินาที)</span>
+                <input id="inspFadeIn" type="number" min="0" max="30" step="0.1" value="0" />
+              </label>
+              <label>
+                <span>Fade Out (วินาที)</span>
+                <input id="inspFadeOut" type="number" min="0" max="30" step="0.1" value="1.5" />
+              </label>
+            </div>
+
+            <div class="form-row two-col">
+              <label class="checkbox-label">
+                <input id="inspLoop" type="checkbox" />
+                <span>เล่นวนซ้ำ (Loop)</span>
+              </label>
+              <label class="checkbox-label">
+                <input id="inspStopOthers" type="checkbox" />
+                <span>Fade เสียงอื่นเมื่อเริ่ม</span>
+              </label>
+            </div>
+
+            <label class="checkbox-label" title="ค่อยๆ เบาเสียงลงตามค่า Fade Out ก่อนไฟล์เสียงจะจบ">
+              <input id="inspAutoFadeOut" type="checkbox" />
+              <span>Fade Out อัตโนมัติตอนจบคิว</span>
+            </label>
+
+            <label>
+              <span>🔔 สัญญาณก่อนเริ่มเพลง</span>
+              <select id="inspPreSignal">
+                <option value="none">ไม่มี (เริ่มเพลงทันที)</option>
+                <option value="chime">🔔 เสียงติ๊ง (Chime 1 ครั้ง)</option>
+                <option value="count4">🥁 นับจังหวะ 1-2-3-4</option>
+                <option value="beep2">📢 เสียงบี๊บเตือน (2 ครั้ง)</option>
+                <option value="wait2">⏳ หน่วงเงียบ 2 วินาที</option>
+              </select>
+            </label>
+
+            <details class="advanced-box">
+              <summary>⚙️ ตั้งค่าเพิ่มเติม (แพน L/R, เล่นคิวต่อเนื่อง)</summary>
+              <div class="advanced-content">
+                <label>
+                  <span>แพน (L/R): <strong id="inspPanVal">C</strong></span>
+                  <input id="inspPan" type="range" min="-100" max="100" value="0" />
+                </label>
+                <div class="form-row two-col">
+                  <label>
+                    <span>เล่นคิวถัดไปอัตโนมัติ</span>
+                    <select id="inspAutoFollow">
+                      <option value="none">ไม่ (รอกด GO)</option>
+                      <option value="after_end">ต่อเมื่อคิวนี้จบ</option>
+                      <option value="with_next">เล่นพร้อมคิวถัดไปทันที</option>
+                      <option value="after_delay">หน่วงเวลาแล้วต่อคิวถัดไป</option>
+                    </select>
+                  </label>
+                  <label id="inspPostWaitWrap">
+                    <span>หน่วงเวลา (วินาที)</span>
+                    <input id="inspPostWait" type="number" min="0" max="120" step="0.5" value="2" />
+                  </label>
+                </div>
+              </div>
+            </details>
+
+            <div class="inspector-actions">
+              <label class="btn btn-outline file-btn" title="ใส่หรือเปลี่ยนไฟล์เสียงของคิวนี้">
+                📂 ใส่/เปลี่ยนเสียง
+                <input id="inspAudioInput" type="file" accept="audio/*" hidden />
+              </label>
+              <button type="button" id="inspTestBtn" class="btn btn-primary">▶ ทดลองเล่น</button>
+              <button type="button" id="inspDuplicateBtn" class="btn btn-outline">ทำซ้ำ</button>
+              <button type="button" id="inspDeleteBtn" class="btn btn-outline btn-danger-text">ลบ</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Instant Soundboard -->
+        <section id="soundboardCard" class="soundboard-card hidden">
+          <div class="card-header">
+            <h3>Soundboard (ปุ่มลัด 1–9)</h3>
+            <span class="badge-muted">กดแทรกได้ตลอดเวลา</span>
+          </div>
+          <p class="sb-hint">ลากไฟล์เสียงมาวางบนช่อง หรือคลิก <code>+</code> เพื่อใส่เสียงเอฟเฟกต์ฉุกเฉิน</p>
+          <div id="soundboardGrid" class="soundboard-grid"></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+  <input id="padFileInput" type="file" accept="audio/*" hidden />
+  <script src="app.js?v=18"></script>
+</body>
+</html>

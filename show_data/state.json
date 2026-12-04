@@ -1,0 +1,213 @@
+{
+  "showTitle": "พระอภัยมณี 2026 ",
+  "masterVolume": 100,
+  "showLocked": true,
+  "standbyIndex": 4,
+  "selectedCueId": "cue_1796373189718_sj7u",
+  "cues": [
+    {
+      "id": "cue_1796195555180_w60i",
+      "number": "1",
+      "name": "เปิดตัวพระอภัยมณี",
+      "notes": "ณ ชายหาด",
+      "color": "none",
+      "audioId": "aud_1796195555099_6r76w9",
+      "duration": 17.2146875,
+      "volume": 100,
+      "pan": 0,
+      "fadeIn": 0,
+      "fadeOut": 1.5,
+      "loop": false,
+      "stopOthers": true,
+      "autoFollow": "none",
+      "postWait": 2,
+      "autoFadeOut": true,
+      "endTime": 15
+    },
+    {
+      "id": "cue_1796195635775_kzo2",
+      "number": "2",
+      "name": "เปิดตัวผีเสื้อสมุทร",
+      "notes": "",
+      "color": "none",
+      "audioId": "aud_1796195634975_nwiqrv",
+      "duration": 124.366875,
+      "volume": 50,
+      "pan": 0,
+      "fadeIn": 0,
+      "fadeOut": 1.5,
+      "loop": false,
+      "stopOthers": true,
+      "autoFollow": "none",
+      "postWait": 2,
+      "endTime": 15,
+      "autoFadeOut": true
+    },
+    {
+      "id": "cue_1796196394163_ravl",
+      "number": "3",
+      "name": "เปิดตัวนางเงือก",
+      "notes": "",
+      "color": "none",
+      "audioId": "aud_1796196394006_kdczcx",
+      "duration": 29.582208333333334,
+      "volume": 88,
+      "pan": 0,
+      "fadeIn": 0,
+      "fadeOut": 1.5,
+      "loop": false,
+      "stopOthers": true,
+      "autoFollow": "none",
+      "postWait": 2,
+      "autoFadeOut": true,
+      "endTime": 15
+    },
+    {
+      "id": "cue_1796194419838_3vob",
+      "number": "4",
+      "name": "เปิดศึกชิงพระอภัยมณี",
+      "notes": "",
+      "color": "none",
+      "audioId": "aud_1796194419674_x9r2yx",
+      "duration": 45.984,
+      "volume": 120,
+      "pan": 0,
+      "fadeIn": 0,
+      "fadeOut": 1.5,
+      "loop": false,
+      "stopOthers": true,
+      "autoFollow": "none",
+      "postWait": 2,
+      "autoFadeOut": true,
+      "preSignal": "count4"
+    },
+    {
+      "id": "cue_1796373189718_sj7u",
+      "number": "5",
+      "name": "เสียงปี่พระอภัยมณี",
+      "notes": "",
+      "color": "none",
+      "audioId": "aud_1796373189533_b0wj7r",
+      "duration": 51.89658333333333,
+      "volume": 120,
+      "pan": 0,
+      "fadeIn": 0,
+      "fadeOut": 1.5,
+      "loop": false,
+      "stopOthers": true,
+      "autoFollow": "none",
+      "postWait": 2,
+      "startTime": 20,
+      "endTime": 27,
+      "autoFadeOut": true
+    },
+    {
+      "id": "cue_1796196530820_2lbl",
+      "number": "6",
+      "name": "เปิดตัวสุทรสาคร",
+      "notes": "",
+      "color": "none",
+      "audioId": "aud_1796196530626_9oqpfs",
+      "duration": 46.0219375,
+      "volume": 70,
+      "pan": 0,
+      "fadeIn": 0,
+      "fadeOut": 1.5,
+      "loop": false,
+      "stopOthers": true,
+      "autoFollow": "none",
+      "postWait": 2,
+      "autoFadeOut": true,
+      "endTime": 15
+    },
+    {
+      "id": "cue_1796279902475_cf2l",
+      "number": "7",
+      "name": "ตรบมือ",
+      "notes": "",
+      "color": "none",
+      "audioId": "aud_1796279902239_ffg5vp",
+      "duration": 26.1746875,
+      "volume": 120,
+      "pan": 0,
+      "fadeIn": 0,
+      "fadeOut": 1.5,
+      "loop": false,
+      "stopOthers": false,
+      "autoFollow": "none",
+      "postWait": 2,
+      "endTime": 7,
+      "autoFadeOut": true
+    }
+  ],
+  "bgm": {
+    "tracks": [
+      {
+        "audioId": "aud_1796194682685_32f56d",
+        "name": "ช้าง (พม่าเขว) _ ระนาดเอก (+เปียโน) _ ไทยเดิม by Fino the Ranad",
+        "duration": 330.3502916666667
+      }
+    ],
+    "currentIndex": 0,
+    "volume": 15,
+    "loop": true,
+    "shuffle": false,
+    "autoDuck": true
+  },
+  "soundboard": [
+    {
+      "slot": 1,
+      "audioId": "aud_1796195176354_msphy0",
+      "name": "prop",
+      "volume": 100
+    },
+    {
+      "slot": 2,
+      "audioId": "aud_1796280254324_u6uhdw",
+      "name": "tbmuk-1",
+      "volume": 100
+    },
+    {
+      "slot": 3,
+      "audioId": "aud_1796280332188_lwizwz",
+      "name": "anime-wow",
+      "volume": 100
+    },
+    {
+      "slot": 4,
+      "audioId": "aud_1796280414414_7j9i8y",
+      "name": "asian-meme-huh",
+      "volume": 100
+    },
+    {
+      "slot": 5,
+      "audioId": "aud_1796280600181_30os8m",
+      "name": "money-soundfx",
+      "volume": 100
+    },
+    {
+      "slot": 6,
+      "audioId": null,
+      "name": "",
+      "volume": 100
+    },
+    {
+      "slot": 7,
+      "audioId": null,
+      "name": "",
+      "volume": 100
+    },
+    {
+      "slot": 8,
+      "audioId": null,
+      "name": "",
+      "volume": 100
+    },
+    {
+      "slot": 9,
+      "audioId": null,
+      "name": "",
+      "volume": 100
+    }
+  ]
+}
