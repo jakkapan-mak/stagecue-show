@@ -339,7 +339,11 @@
     tabSoundboardBtn: document.getElementById('tabSoundboardBtn'),
     inspectorCard: document.getElementById('inspectorCard'),
     soundboardCard: document.getElementById('soundboardCard'),
-    toastContainer: document.getElementById('toastContainer')
+    toastContainer: document.getElementById('toastContainer'),
+    pinModal: document.getElementById('pinModal'),
+    pinInput: document.getElementById('pinInput'),
+    pinCancelBtn: document.getElementById('pinCancelBtn'),
+    pinConfirmBtn: document.getElementById('pinConfirmBtn')
   };
 
   // =========================================================================
@@ -1821,10 +1825,53 @@
       saveState();
     });
 
+    const EDIT_PASSCODE = 'viv2026';
+
+    const closePinModal = () => {
+      el.pinModal.classList.add('hidden');
+      el.pinInput.value = '';
+    };
+
+    const verifyAndUnlock = () => {
+      if (el.pinInput.value.trim() === EDIT_PASSCODE) {
+        state.showLocked = false;
+        closePinModal();
+        saveState();
+        syncAllUI();
+        showToast('🔓 ปลดล็อกเข้า Edit Mode แล้ว', 'success');
+      } else {
+        showToast('❌ รหัสผ่านไม่ถูกต้อง', 'warn');
+        el.pinInput.value = '';
+        el.pinInput.focus();
+      }
+    };
+
     el.showModeBtn.addEventListener('click', () => {
-      state.showLocked = !state.showLocked;
-      saveState();
-      syncAllUI();
+      if (!state.showLocked) {
+        state.showLocked = true;
+        saveState();
+        syncAllUI();
+        showToast('🔒 ล็อกเป็น Show Mode แล้ว (ปลดล็อกต้องใส่รหัส)', 'info');
+      } else {
+        el.pinInput.value = '';
+        el.pinModal.classList.remove('hidden');
+        setTimeout(() => el.pinInput.focus(), 30);
+      }
+    });
+
+    el.pinCancelBtn.addEventListener('click', closePinModal);
+    el.pinConfirmBtn.addEventListener('click', verifyAndUnlock);
+    el.pinInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        verifyAndUnlock();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closePinModal();
+      }
+    });
+    el.pinModal.addEventListener('click', (e) => {
+      if (e.target === el.pinModal) closePinModal();
     });
 
     el.exportBtn.addEventListener('click', exportShow);

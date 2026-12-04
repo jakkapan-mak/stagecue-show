@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=16" />
+  <link rel="stylesheet" href="styles.css?v=20" />
 </head>
 <body>
   <div class="app-shell">
@@ -148,11 +148,11 @@
             <button id="syncOfflineBtn" class="btn btn-outline" title="โหลดเสียงทั้งหมดเก็บไว้ในเครื่อง เผื่อเน็ตหลุดระหว่างแสดง">
               📥 Sync Offline
             </button>
-            <label class="btn btn-primary file-btn">
+            <label class="btn btn-primary file-btn edit-only">
               + เพิ่มไฟล์เสียง (MP3/WAV)
               <input id="addAudioInput" type="file" accept="audio/*" multiple hidden />
             </label>
-            <button id="clearAllBtn" class="btn btn-outline btn-danger-text" title="ล้างคิวทั้งหมด">
+            <button id="clearAllBtn" class="btn btn-outline btn-danger-text edit-only" title="ล้างคิวทั้งหมด">
               🗑 ล้างคิว
             </button>
           </div>
@@ -360,8 +360,21 @@
     </main>
   </div>
 
+  <!-- PIN Lock / Unlock Modal -->
+  <div id="pinModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3 id="pinModalTitle">🔒 ใส่รหัสเพื่อเข้า Edit Mode</h3>
+      <p id="pinModalDesc" class="modal-desc">กรุณากรอกรหัสผ่านเพื่อปลดล็อกการแก้ไขคิวและไฟล์เสียง</p>
+      <input id="pinInput" type="password" placeholder="ใส่รหัสผ่าน" autocomplete="off" />
+      <div class="modal-actions">
+        <button type="button" id="pinCancelBtn" class="btn btn-outline">ยกเลิก</button>
+        <button type="button" id="pinConfirmBtn" class="btn btn-primary">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
   <input id="padFileInput" type="file" accept="audio/*" hidden />
-  <script src="app.js?v=19"></script>
+  <script src="app.js?v=20"></script>
 </body>
 </html>
