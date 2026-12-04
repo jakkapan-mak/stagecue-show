@@ -1766,6 +1766,39 @@
     renderInspector();
     renderSoundboard();
     renderNowPlaying();
+    refreshOfflineSyncStatus();
+  }
+
+  async function refreshOfflineSyncStatus() {
+    if (!el.syncOfflineBtn) return;
+    const ids = new Set();
+    (state.bgm?.tracks || []).forEach(t => t.audioId && ids.add(t.audioId));
+    (state.cues || []).forEach(c => c.audioId && ids.add(c.audioId));
+    (state.soundboard || []).forEach(p => p.audioId && ids.add(p.audioId));
+    const total = ids.size;
+    if (total === 0) {
+      el.syncOfflineBtn.textContent = '📥 Sync Offline';
+      el.syncOfflineBtn.style.borderColor = '';
+      el.syncOfflineBtn.style.color = '';
+      return;
+    }
+    try {
+      const localAll = await dbGetAllAudioLocal();
+      const localSet = new Set(localAll.map(r => r.id));
+      let cached = 0;
+      for (const id of ids) {
+        if (localSet.has(id)) cached++;
+      }
+      if (cached === total) {
+        el.syncOfflineBtn.textContent = `✅ พร้อมใช้ Offline (${total})`;
+        el.syncOfflineBtn.style.borderColor = 'rgba(34, 197, 94, 0.55)';
+        el.syncOfflineBtn.style.color = '#4ade80';
+      } else {
+        el.syncOfflineBtn.textContent = `📥 Sync Offline (${cached}/${total})`;
+        el.syncOfflineBtn.style.borderColor = '';
+        el.syncOfflineBtn.style.color = '';
+      }
+    } catch (_) {}
   }
 
   function bindEvents() {
