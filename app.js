@@ -2164,7 +2164,7 @@
         ensureAudioContext();
         el.syncOfflineBtn.disabled = true;
         el.syncOfflineBtn.textContent = '⏳ กำลังซิงก์รายการ...';
-        await syncWithServer();
+        await syncWithServer(true);
 
         const audioIds = new Set();
         const visualIds = new Set();
@@ -2533,16 +2533,24 @@
     syncWithServer();
   }
 
-  async function loadStaticDefaultShow() {
-    const hasLocalData = state.cues.length > 0 || (state.bgm?.tracks?.length > 0) || (state.soundboard?.some((p) => p.audioId));
-    if (hasLocalData) return;
+  async function loadStaticDefaultShow(force = false) {
+    const hasLocalData = state.cues.length > 0 || (state.bgm?.tracks?.length > 0) || (state.scenes?.length > 0) || (state.soundboard?.some((p) => p.audioId));
+    const missingScenes = !state.scenes || state.scenes.length === 0;
+    if (hasLocalData && !force && !missingScenes) return;
     try {
       const res = await fetch('show_data/state.json', { cache: 'no-store' });
       const ct = res.headers.get('Content-Type') || '';
       if (res.ok && ct.includes('application/json')) {
         const defaultState = await res.json();
         if (defaultState && Array.isArray(defaultState.cues)) {
-          Object.assign(state, defaultState);
+          if (force || !hasLocalData) {
+            Object.assign(state, defaultState);
+          } else if (missingScenes && Array.isArray(defaultState.scenes) && defaultState.scenes.length > 0) {
+            state.scenes = defaultState.scenes;
+            if (defaultState.bgm?.openingSceneId && !state.bgm.openingSceneId) {
+              state.bgm.openingSceneId = defaultState.bgm.openingSceneId;
+            }
+          }
           try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch (_) {}
           syncAllUI();
           if (el.saveStatusText) el.saveStatusText.textContent = 'โหลดคิวเริ่มต้นอัตโนมัติแล้ว';
@@ -2553,7 +2561,7 @@
     }
   }
 
-  async function syncWithServer() {
+  async function syncWithServer(forceStatic = false) {
     try {
       const res = await fetch('/api/state', { cache: 'no-store' });
       const ct = res.headers.get('Content-Type') || '';
@@ -2567,7 +2575,7 @@
         }
       } else if (res.status === 404 && ct.includes('application/json')) {
         // First run on host PC with server.py: auto-upload existing local cues & audio to server
-        if (state.cues.length > 0 || (state.bgm && state.bgm.tracks && state.bgm.tracks.length > 0) || (state.soundboard && state.soundboard.some((p) => p.audioId))) {
+        if (state.cues.length > 0 || (state.bgm && state.bgm.tracks && state.bgm.tracks.length > 0) || (state.scenes && state.scenes.length > 0) || (state.soundboard && state.soundboard.some((p) => p.audioId))) {
           pushStateToServer();
           const allLocal = await dbGetAllAudioLocal();
           for (const rec of allLocal) {
@@ -2579,10 +2587,10 @@
         }
       } else {
         // Static host (Netlify / GitHub Pages / Cloudflare Pages)
-        await loadStaticDefaultShow();
+        await loadStaticDefaultShow(forceStatic);
       }
     } catch (e) {
-      await loadStaticDefaultShow();
+      await loadStaticDefaultShow(forceStatic);
     }
   }
 
