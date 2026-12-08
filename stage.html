@@ -154,21 +154,43 @@
             req.onerror = () => reject(req.error);
           });
           if (rec && rec.arrayBuffer) {
-            return { blob: new Blob([rec.arrayBuffer], { type: rec.mime || 'image/jpeg' }), mime: rec.mime || '' };
+            return {
+              blob: new Blob([rec.arrayBuffer], { type: rec.mime || 'application/octet-stream' }),
+              mime: rec.mime || '',
+              name: rec.name || ''
+            };
           }
         } catch (_) {}
 
-        // Fallback to server or static show_data
-        for (const url of [`/api/audio/${encodeURIComponent(id)}`, `show_data/audio/${encodeURIComponent(id)}`]) {
-          try {
-            const res = await fetch(url);
-            const ct = res.headers.get('Content-Type') || '';
-            if (res.ok && !ct.includes('text/html')) {
-              const blob = await res.blob();
-              return { blob, mime: ct || blob.type || '' };
-            }
-          } catch (_) {}
-        }
+        // Fallback 1: LAN server /api/audio/<id>
+        try {
+          const res = await fetch(`/api/audio/${encodeURIComponent(id)}`);
+          const ct = res.headers.get('Content-Type') || '';
+          if (res.ok && !ct.includes('text/html')) {
+            const rawName = res.headers.get('X-Audio-Name');
+            const name = rawName ? decodeURIComponent(rawName) : id;
+            const buf = await res.arrayBuffer();
+            const mime = ct || 'application/octet-stream';
+            return { blob: new Blob([buf], { type: mime }), mime, name };
+          }
+        } catch (_) {}
+
+        // Fallback 2: Static GitHub Pages show_data/audio/<id> + <id>.json metadata
+        try {
+          const res = await fetch(`show_data/audio/${encodeURIComponent(id)}`);
+          const ct = res.headers.get('Content-Type') || '';
+          if (res.ok && !ct.includes('text/html')) {
+            let meta = {};
+            try {
+              const mRes = await fetch(`show_data/audio/${encodeURIComponent(id)}.json`);
+              if (mRes.ok) meta = await mRes.json();
+            } catch (_) {}
+            const buf = await res.arrayBuffer();
+            const mime = meta.mime || ct || 'application/octet-stream';
+            const name = meta.name || id;
+            return { blob: new Blob([buf], { type: mime }), mime, name };
+          }
+        } catch (_) {}
         return null;
       }
 
@@ -195,7 +217,7 @@
         nextEl.style.transitionDuration = `${fadeSec}s`;
         prevEl.style.transitionDuration = `${fadeSec}s`;
 
-        const isVideo = data.mime.startsWith('video/');
+        const isVideo = (data.mime || '').startsWith('video/') || /\.(mp4|webm|mov)$/i.test(data.name || '');
         if (isVideo) {
           const vid = document.createElement('video');
           vid.src = objUrl;
