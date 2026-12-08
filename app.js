@@ -2536,16 +2536,19 @@
   async function loadStaticDefaultShow(force = false) {
     const hasLocalData = state.cues.length > 0 || (state.bgm?.tracks?.length > 0) || (state.scenes?.length > 0) || (state.soundboard?.some((p) => p.audioId));
     const missingScenes = !state.scenes || state.scenes.length === 0;
-    if (hasLocalData && !force && !missingScenes) return;
+    const missingCueVisuals = !state.cues.some(c => c.visualId || c.visualBlackout);
+    if (hasLocalData && !force && !missingScenes && !missingCueVisuals) return;
     try {
       const res = await fetch('show_data/state.json', { cache: 'no-store' });
       const ct = res.headers.get('Content-Type') || '';
       if (res.ok && ct.includes('application/json')) {
         const defaultState = await res.json();
         if (defaultState && Array.isArray(defaultState.cues)) {
-          if (force || !hasLocalData) {
+          const serverHasVisuals = defaultState.cues.some(c => c.visualId || c.visualBlackout);
+          const serverHasScenes = Array.isArray(defaultState.scenes) && defaultState.scenes.length > 0;
+          if (force || !hasLocalData || (missingCueVisuals && serverHasVisuals)) {
             Object.assign(state, defaultState);
-          } else if (missingScenes && Array.isArray(defaultState.scenes) && defaultState.scenes.length > 0) {
+          } else if (missingScenes && serverHasScenes) {
             state.scenes = defaultState.scenes;
             if (defaultState.bgm?.openingSceneId && !state.bgm.openingSceneId) {
               state.bgm.openingSceneId = defaultState.bgm.openingSceneId;
