@@ -235,7 +235,11 @@
       audioId: null,
       name: '',
       volume: 100
-    }))
+    })),
+    scenes: [],
+    sceneFadeEnable: true,
+    sceneFade: 1.5,
+    sceneLoop: true
   };
 
   // Runtime Playback Maps
@@ -243,6 +247,9 @@
   const activePads = new Map(); // slot -> PlaybackInstance
   const followTimers = new Map(); // cueId -> timeoutId
   const preSignalTimers = new Map(); // cueId -> timeoutId
+  const stageChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('stagecue_stage_channel') : null;
+  let stageBlackout = false;
+  let activeSceneId = null;
   let bgmInstance = null;       // PlaybackInstance for BGM
   let bgmManualDuck = false;
   let globalPaused = false;
@@ -268,6 +275,8 @@
     showModeBtn: document.getElementById('showModeBtn'),
     exportBtn: document.getElementById('exportBtn'),
     importInput: document.getElementById('importInput'),
+    openStageBtn: document.getElementById('openStageBtn'),
+    stageBlackoutBtn: document.getElementById('stageBlackoutBtn'),
     syncOfflineBtn: document.getElementById('syncOfflineBtn'),
     wallClockText: document.getElementById('wallClockText'),
     showTimerText: document.getElementById('showTimerText'),
@@ -320,6 +329,14 @@
     inspStopOthers: document.getElementById('inspStopOthers'),
     inspAutoFadeOut: document.getElementById('inspAutoFadeOut'),
     inspPreSignal: document.getElementById('inspPreSignal'),
+    inspVisualName: document.getElementById('inspVisualName'),
+    inspVisualInput: document.getElementById('inspVisualInput'),
+    inspClearVisualBtn: document.getElementById('inspClearVisualBtn'),
+    inspVisualFadeEnable: document.getElementById('inspVisualFadeEnable'),
+    inspVisualFadeWrap: document.getElementById('inspVisualFadeWrap'),
+    inspVisualFade: document.getElementById('inspVisualFade'),
+    inspVisualLoop: document.getElementById('inspVisualLoop'),
+    inspVisualBlackout: document.getElementById('inspVisualBlackout'),
     inspStartTime: document.getElementById('inspStartTime'),
     inspEndTime: document.getElementById('inspEndTime'),
     inspStartSlider: document.getElementById('inspStartSlider'),
@@ -337,8 +354,19 @@
     padFileInput: document.getElementById('padFileInput'),
     tabInspectorBtn: document.getElementById('tabInspectorBtn'),
     tabSoundboardBtn: document.getElementById('tabSoundboardBtn'),
+    tabScenesBtn: document.getElementById('tabScenesBtn'),
     inspectorCard: document.getElementById('inspectorCard'),
     soundboardCard: document.getElementById('soundboardCard'),
+    scenesCard: document.getElementById('scenesCard'),
+    sceneActiveBadge: document.getElementById('sceneActiveBadge'),
+    addSceneInput: document.getElementById('addSceneInput'),
+    sceneGlobalFadeEnable: document.getElementById('sceneGlobalFadeEnable'),
+    sceneGlobalFadeWrap: document.getElementById('sceneGlobalFadeWrap'),
+    sceneGlobalFade: document.getElementById('sceneGlobalFade'),
+    sceneGlobalLoop: document.getElementById('sceneGlobalLoop'),
+    sceneDropZone: document.getElementById('sceneDropZone'),
+    emptySceneState: document.getElementById('emptySceneState'),
+    bgmOpeningSceneSelect: document.getElementById('bgmOpeningSceneSelect'),
     toastContainer: document.getElementById('toastContainer'),
     pinModal: document.getElementById('pinModal'),
     pinInput: document.getElementById('pinInput'),
@@ -587,6 +615,9 @@
     }
 
     const offset = bgmInstance?.isPaused ? bgmInstance.pausedAt : 0;
+    if (state.bgm.openingSceneId && offset === 0) {
+      playScene(state.bgm.openingSceneId);
+    }
     await startBgmTrackAt(state.bgm.currentIndex, offset === 0 ? 1.0 : 0.25, offset);
   }
 
@@ -742,11 +773,38 @@
     renderInspector();
   }
 
+  function updateBlackoutBtn() {
+    if (!el.stageBlackoutBtn) return;
+    el.stageBlackoutBtn.classList.toggle('active-lock', stageBlackout);
+    el.stageBlackoutBtn.textContent = stageBlackout ? '💡 เปิดจอเวที' : '⬛ Blackout';
+  }
+
+  function triggerCueVisual(cue) {
+    if (!stageChannel || !cue) return;
+    const fadeSec = (cue.visualFadeEnable === false) ? 0 : Number(cue.visualFade ?? 1.5);
+    if (cue.visualBlackout) {
+      stageBlackout = true;
+      updateBlackoutBtn();
+      stageChannel.postMessage({ type: 'BLACKOUT', active: true, fadeSec });
+    } else if (cue.visualId) {
+      stageBlackout = false;
+      updateBlackoutBtn();
+      stageChannel.postMessage({
+        type: 'SHOW_MEDIA',
+        mediaId: cue.visualId,
+        fadeSec,
+        fit: 'cover',
+        loopVideo: cue.visualLoop ?? true
+      });
+    }
+  }
+
   async function playCue(cueId, skipPreSignal = false) {
     const cue = state.cues.find(c => c.id === cueId);
     if (!cue) return;
-    if (!cue.audioId) {
-      showToast(`คิว ${cue.number} (${cue.name}) ยังไม่มีไฟล์เสียง — ลากไฟล์มาวางบนแถวนี้ได้เลย`, 'warn');
+    const hasVisual = Boolean(cue.visualId || cue.visualBlackout);
+    if (!cue.audioId && !hasVisual) {
+      showToast(`คิว ${cue.number} (${cue.name}) ยังไม่มีไฟล์เสียงหรือฉาก — ลากไฟล์มาวางได้เลย`, 'warn');
       return;
     }
 
@@ -763,6 +821,27 @@
         preSignalTimers.set(cue.id, tId);
         return;
       }
+    }
+
+    // Trigger stage backdrop if attached
+    if (hasVisual) {
+      triggerCueVisual(cue);
+    }
+
+    // Visual-only cue (no audio)
+    if (!cue.audioId) {
+      showToast(cue.visualBlackout ? `⬛ Blackout จอเวที (${cue.number})` : `🖼️ แสดงฉาก ${cue.number}`, 'info');
+      if (cue.autoFollow === 'with_next') {
+        triggerFollowNext(cue.id);
+      } else if (cue.autoFollow === 'after_delay') {
+        const waitMs = Math.max(0, (Number(cue.postWait) || 0) * 1000);
+        const tId = setTimeout(() => {
+          followTimers.delete(cue.id);
+          triggerFollowNext(cue.id);
+        }, waitMs);
+        followTimers.set(cue.id, tId);
+      }
+      return;
     }
 
     const buffer = await getAudioBuffer(cue.audioId);
@@ -1109,7 +1188,9 @@
       const isTrimmed = st > 0 || (en > st && cue.duration > 0 && en < cue.duration);
 
       const badges = [];
-      if (!cue.audioId) badges.push('⏳ รอใส่ไฟล์เสียง');
+      if (!cue.audioId && !cue.visualId && !cue.visualBlackout) badges.push('⏳ รอใส่ไฟล์เสียง');
+      if (cue.visualBlackout) badges.push('⬛ Blackout');
+      else if (cue.visualId) badges.push(`🖼️ ${cue.visualName || 'ฉากหลัง'}`);
       if (isTrimmed) badges.push(`✂️ ${formatTime(st)}–${formatTime(en || cue.duration)}`);
       if (cue.loop) badges.push('Loop');
       if (cue.stopOthers) badges.push('Stop Others');
@@ -1237,6 +1318,14 @@
     el.inspStopOthers.checked = cue.stopOthers;
     el.inspAutoFadeOut.checked = Boolean(cue.autoFadeOut);
     el.inspPreSignal.value = cue.preSignal || 'none';
+    el.inspVisualName.textContent = cue.visualName || (cue.visualId ? 'มีไฟล์ฉาก' : 'ไม่มี');
+    el.inspVisualName.title = cue.visualName || '';
+    const vFadeOn = cue.visualFadeEnable !== false;
+    if (el.inspVisualFadeEnable) el.inspVisualFadeEnable.checked = vFadeOn;
+    if (el.inspVisualFadeWrap) el.inspVisualFadeWrap.style.opacity = vFadeOn ? '1' : '0.4';
+    el.inspVisualFade.value = cue.visualFade ?? 1.5;
+    el.inspVisualLoop.checked = cue.visualLoop ?? true;
+    el.inspVisualBlackout.checked = Boolean(cue.visualBlackout);
     el.inspAutoFollow.value = cue.autoFollow || 'none';
     el.inspPostWait.value = cue.postWait ?? 2;
     el.inspPostWaitWrap.style.opacity = el.inspAutoFollow.value === 'after_delay' ? '1' : '0.45';
@@ -1308,6 +1397,47 @@
     el.inspStopOthers.addEventListener('change', () => updateCue(c => { c.stopOthers = el.inspStopOthers.checked; }));
     el.inspAutoFadeOut.addEventListener('change', () => updateCue(c => { c.autoFadeOut = el.inspAutoFadeOut.checked; }));
     el.inspPreSignal.addEventListener('change', () => updateCue(c => { c.preSignal = el.inspPreSignal.value; }));
+
+    el.inspVisualInput.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file || state.showLocked) return;
+      const cue = state.cues.find(c => c.id === state.selectedCueId);
+      if (!cue) return;
+      const info = await ingestFile(file);
+      cue.visualId = info.id;
+      cue.visualName = info.name;
+      cue.visualBlackout = false;
+      saveState();
+      renderCueList();
+      renderInspector();
+      refreshOfflineSyncStatus();
+      showToast(`🖼️ แนบฉาก "${info.name}" ให้คิว ${cue.number} แล้ว`, 'success');
+      e.target.value = '';
+    });
+
+    el.inspClearVisualBtn.addEventListener('click', () => updateCue(c => {
+      c.visualId = null;
+      c.visualName = '';
+      c.visualBlackout = false;
+      renderInspector();
+      refreshOfflineSyncStatus();
+    }));
+
+    if (el.inspVisualFadeEnable) {
+      el.inspVisualFadeEnable.addEventListener('change', () => updateCue(c => {
+        c.visualFadeEnable = el.inspVisualFadeEnable.checked;
+        if (el.inspVisualFadeWrap) el.inspVisualFadeWrap.style.opacity = c.visualFadeEnable ? '1' : '0.4';
+      }));
+    }
+    el.inspVisualFade.addEventListener('change', () => updateCue(c => {
+      c.visualFade = Math.max(0, Number(el.inspVisualFade.value) || 0);
+    }));
+    el.inspVisualLoop.addEventListener('change', () => updateCue(c => {
+      c.visualLoop = el.inspVisualLoop.checked;
+    }));
+    el.inspVisualBlackout.addEventListener('change', () => updateCue(c => {
+      c.visualBlackout = el.inspVisualBlackout.checked;
+    }));
     el.inspAutoFollow.addEventListener('change', () => updateCue(c => {
       c.autoFollow = el.inspAutoFollow.value;
       el.inspPostWaitWrap.style.opacity = c.autoFollow === 'after_delay' ? '1' : '0.45';
@@ -1634,7 +1764,11 @@
   async function exportShow() {
     const audioIds = new Set();
     (state.bgm.tracks || []).forEach(t => t.audioId && audioIds.add(t.audioId));
-    state.cues.forEach(c => c.audioId && audioIds.add(c.audioId));
+    state.cues.forEach(c => {
+      if (c.audioId) audioIds.add(c.audioId);
+      if (c.visualId) audioIds.add(c.visualId);
+    });
+    (state.scenes || []).forEach(s => s.mediaId && audioIds.add(s.mediaId));
     state.soundboard.forEach(p => p.audioId && audioIds.add(p.audioId));
 
     const audioBundle = {};
@@ -1769,15 +1903,145 @@
     renderCueList();
     renderInspector();
     renderSoundboard();
+    renderScenes();
     renderNowPlaying();
     refreshOfflineSyncStatus();
+  }
+
+  function getEffectiveSceneFade() {
+    if (state.sceneFadeEnable === false) return 0;
+    return Number(state.sceneFade ?? 1.5);
+  }
+
+  function playScene(sceneId) {
+    const scene = (state.scenes || []).find(s => s.id === sceneId);
+    if (!scene || !scene.mediaId) return;
+    activeSceneId = scene.id;
+    stageBlackout = false;
+    updateBlackoutBtn();
+    if (stageChannel) {
+      stageChannel.postMessage({
+        type: 'SHOW_MEDIA',
+        mediaId: scene.mediaId,
+        fadeSec: getEffectiveSceneFade(),
+        fit: 'cover',
+        loopVideo: state.sceneLoop ?? true
+      });
+    }
+    renderScenes();
+    showToast(`🖼️ ฉายฉาก: ${scene.name}`, 'info');
+  }
+
+  async function addSceneFiles(files) {
+    if (!Array.isArray(state.scenes)) state.scenes = [];
+    for (const file of files) {
+      if (!file.type.startsWith('image/') && !file.type.startsWith('video/') && !/\.(jpg|jpeg|png|webp|gif|mp4|webm|mov)$/i.test(file.name)) continue;
+      const info = await ingestFile(file);
+      state.scenes.push({
+        id: 'scn_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        name: stripExt(info.name),
+        mediaId: info.id,
+        isVideo: file.type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(file.name)
+      });
+    }
+    saveState();
+    renderScenes();
+    refreshOfflineSyncStatus();
+  }
+
+  function renderScenes() {
+    if (!el.sceneDropZone) return;
+    const scenes = state.scenes || [];
+    const fadeOn = state.sceneFadeEnable !== false;
+    if (el.sceneGlobalFadeEnable) el.sceneGlobalFadeEnable.checked = fadeOn;
+    if (el.sceneGlobalFade) el.sceneGlobalFade.value = state.sceneFade ?? 1.5;
+    if (el.sceneGlobalFadeWrap) el.sceneGlobalFadeWrap.style.opacity = fadeOn ? '1' : '0.4';
+    if (el.sceneGlobalLoop) el.sceneGlobalLoop.checked = state.sceneLoop ?? true;
+
+    const activeScene = scenes.find(s => s.id === activeSceneId);
+    if (el.sceneActiveBadge) {
+      el.sceneActiveBadge.textContent = stageBlackout
+        ? '⬛ Blackout'
+        : (activeScene ? `ON STAGE: ${activeScene.name}` : 'ยังไม่ฉาย');
+    }
+
+    if (el.bgmOpeningSceneSelect) {
+      const currentVal = state.bgm.openingSceneId || '';
+      el.bgmOpeningSceneSelect.innerHTML = '<option value="">ไม่เปิดอัตโนมัติ</option>';
+      scenes.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        opt.textContent = `${s.isVideo ? '🎬' : '🖼️'} ${s.name}`;
+        el.bgmOpeningSceneSelect.appendChild(opt);
+      });
+      el.bgmOpeningSceneSelect.value = scenes.some(s => s.id === currentVal) ? currentVal : '';
+    }
+
+    // Clear existing items except emptySceneState
+    el.sceneDropZone.querySelectorAll('.scene-item').forEach(n => n.remove());
+    if (el.emptySceneState) {
+      el.emptySceneState.classList.toggle('hidden', scenes.length > 0);
+    }
+
+    scenes.forEach((scn, idx) => {
+      const row = document.createElement('div');
+      row.className = `scene-item ${scn.id === activeSceneId && !stageBlackout ? 'active' : ''}`;
+      row.innerHTML = `
+        <div class="scene-item-left">
+          <span class="scene-type-tag">${scn.isVideo ? '🎬' : '🖼️'}</span>
+          <input class="scene-name-input" type="text" value="${scn.name.replace(/"/g, '&quot;')}" aria-label="ชื่อฉาก" />
+        </div>
+        <div class="scene-item-actions">
+          <button type="button" class="row-btn play-btn" style="min-width:auto;height:30px;padding:0 10px;" data-sact="show">▶ ฉาย</button>
+          <button type="button" class="icon-btn edit-only" data-sact="up" title="ขึ้น">▲</button>
+          <button type="button" class="icon-btn edit-only" data-sact="down" title="ลง">▼</button>
+          <button type="button" class="icon-btn edit-only btn-danger-text" data-sact="del" title="ลบ">✕</button>
+        </div>
+      `;
+
+      const nameInput = row.querySelector('.scene-name-input');
+      nameInput.addEventListener('input', () => {
+        if (state.showLocked) return;
+        scn.name = nameInput.value;
+        saveState();
+      });
+
+      row.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-sact]');
+        if (!btn) return;
+        const act = btn.dataset.sact;
+        if (act === 'show') {
+          playScene(scn.id);
+        } else if (act === 'up' && !state.showLocked && idx > 0) {
+          [state.scenes[idx - 1], state.scenes[idx]] = [state.scenes[idx], state.scenes[idx - 1]];
+          saveState();
+          renderScenes();
+        } else if (act === 'down' && !state.showLocked && idx < state.scenes.length - 1) {
+          [state.scenes[idx + 1], state.scenes[idx]] = [state.scenes[idx], state.scenes[idx + 1]];
+          saveState();
+          renderScenes();
+        } else if (act === 'del' && !state.showLocked) {
+          state.scenes.splice(idx, 1);
+          if (activeSceneId === scn.id) activeSceneId = null;
+          saveState();
+          renderScenes();
+          refreshOfflineSyncStatus();
+        }
+      });
+
+      el.sceneDropZone.appendChild(row);
+    });
   }
 
   async function refreshOfflineSyncStatus() {
     if (!el.syncOfflineBtn) return;
     const ids = new Set();
     (state.bgm?.tracks || []).forEach(t => t.audioId && ids.add(t.audioId));
-    (state.cues || []).forEach(c => c.audioId && ids.add(c.audioId));
+    (state.cues || []).forEach(c => {
+      if (c.audioId) ids.add(c.audioId);
+      if (c.visualId) ids.add(c.visualId);
+    });
+    (state.scenes || []).forEach(s => s.mediaId && ids.add(s.mediaId));
     (state.soundboard || []).forEach(p => p.audioId && ids.add(p.audioId));
     const total = ids.size;
     if (total === 0) {
@@ -1876,30 +2140,63 @@
 
     el.exportBtn.addEventListener('click', exportShow);
 
-    // Sync All Audio Offline (Preload & Decode into IndexedDB + Memory)
+    // Stage Display Controls
+    if (el.openStageBtn) {
+      el.openStageBtn.addEventListener('click', () => {
+        window.open('stage.html', 'StageCueDisplay', 'width=1280,height=720,menubar=no,toolbar=no,location=no,status=no');
+        showToast('📺 เปิดหน้าต่างจอเวทีแล้ว — ลากไปจอโปรเจกเตอร์แล้วกด F11', 'info');
+      });
+    }
+    if (el.stageBlackoutBtn) {
+      el.stageBlackoutBtn.addEventListener('click', () => {
+        stageBlackout = !stageBlackout;
+        updateBlackoutBtn();
+        renderScenes();
+        if (stageChannel) {
+          stageChannel.postMessage({ type: 'BLACKOUT', active: stageBlackout, fadeSec: getEffectiveSceneFade() });
+        }
+      });
+    }
+
+    // Sync All Media Offline (Latest State + Audio + Stage Scenes into IndexedDB)
     if (el.syncOfflineBtn) {
       el.syncOfflineBtn.addEventListener('click', async () => {
         ensureAudioContext();
-        const ids = new Set();
-        (state.bgm?.tracks || []).forEach(t => t.audioId && ids.add(t.audioId));
-        (state.cues || []).forEach(c => c.audioId && ids.add(c.audioId));
-        (state.soundboard || []).forEach(p => p.audioId && ids.add(p.audioId));
+        el.syncOfflineBtn.disabled = true;
+        el.syncOfflineBtn.textContent = '⏳ กำลังซิงก์รายการ...';
+        await syncWithServer();
 
-        const list = Array.from(ids);
-        if (list.length === 0) {
-          showToast('ยังไม่มีไฟล์เสียงให้โหลดลงเครื่อง', 'warn');
+        const audioIds = new Set();
+        const visualIds = new Set();
+        (state.bgm?.tracks || []).forEach(t => t.audioId && audioIds.add(t.audioId));
+        (state.cues || []).forEach(c => {
+          if (c.audioId) audioIds.add(c.audioId);
+          if (c.visualId) visualIds.add(c.visualId);
+        });
+        (state.scenes || []).forEach(s => s.mediaId && visualIds.add(s.mediaId));
+        (state.soundboard || []).forEach(p => p.audioId && audioIds.add(p.audioId));
+
+        const tasks = [
+          ...Array.from(audioIds).map(id => ({ id, isVisual: false })),
+          ...Array.from(visualIds).map(id => ({ id, isVisual: true }))
+        ];
+        if (tasks.length === 0) {
+          el.syncOfflineBtn.disabled = false;
+          refreshOfflineSyncStatus();
+          showToast('ยังไม่มีไฟล์เสียงหรือฉากให้โหลดลงเครื่อง', 'warn');
           return;
         }
 
-        el.syncOfflineBtn.disabled = true;
         let okCount = 0;
         let failCount = 0;
 
-        for (let i = 0; i < list.length; i++) {
-          el.syncOfflineBtn.textContent = `⏳ กำลังโหลด ${i + 1}/${list.length}...`;
+        for (let i = 0; i < tasks.length; i++) {
+          el.syncOfflineBtn.textContent = `⏳ กำลังโหลด ${i + 1}/${tasks.length}...`;
           try {
-            const buf = await getAudioBuffer(list[i]);
-            if (buf) okCount++;
+            const res = tasks[i].isVisual
+              ? await dbGetAudio(tasks[i].id)
+              : await getAudioBuffer(tasks[i].id);
+            if (res) okCount++;
             else failCount++;
           } catch (_) {
             failCount++;
@@ -1911,9 +2208,9 @@
           el.syncOfflineBtn.textContent = `✅ พร้อมใช้ Offline (${okCount})`;
           el.syncOfflineBtn.style.borderColor = 'rgba(34, 197, 94, 0.55)';
           el.syncOfflineBtn.style.color = '#4ade80';
-          showToast(`✅ โหลดเสียงครบทั้ง ${okCount} ไฟล์ลงเครื่องแล้ว! เน็ตหลุดก็เล่นได้ 100%`, 'success');
+          showToast(`✅ โหลดครบทั้งเสียง (${audioIds.size}) และฉาก (${visualIds.size}) ลงเครื่องแล้ว!`, 'success');
         } else {
-          el.syncOfflineBtn.textContent = `📥 Sync (${okCount}/${list.length})`;
+          el.syncOfflineBtn.textContent = `📥 Sync (${okCount}/${tasks.length})`;
           showToast(`โหลดสำเร็จ ${okCount} ไฟล์, ไม่พบ ${failCount} ไฟล์`, 'warn');
         }
       });
@@ -2074,18 +2371,75 @@
 
     bindInspectorInputs();
 
-    // Sidebar Tabs
+    // Sidebar Tabs (Inspector | Soundboard | Stage Scenes)
     const switchSideTab = (tab) => {
-      const isInsp = tab === 'inspector';
-      el.tabInspectorBtn.classList.toggle('active', isInsp);
-      el.tabSoundboardBtn.classList.toggle('active', !isInsp);
-      el.tabInspectorBtn.setAttribute('aria-selected', String(isInsp));
-      el.tabSoundboardBtn.setAttribute('aria-selected', String(!isInsp));
-      el.inspectorCard.classList.toggle('hidden', !isInsp);
-      el.soundboardCard.classList.toggle('hidden', isInsp);
+      el.tabInspectorBtn.classList.toggle('active', tab === 'inspector');
+      el.tabSoundboardBtn.classList.toggle('active', tab === 'soundboard');
+      if (el.tabScenesBtn) el.tabScenesBtn.classList.toggle('active', tab === 'scenes');
+
+      el.tabInspectorBtn.setAttribute('aria-selected', String(tab === 'inspector'));
+      el.tabSoundboardBtn.setAttribute('aria-selected', String(tab === 'soundboard'));
+      if (el.tabScenesBtn) el.tabScenesBtn.setAttribute('aria-selected', String(tab === 'scenes'));
+
+      el.inspectorCard.classList.toggle('hidden', tab !== 'inspector');
+      el.soundboardCard.classList.toggle('hidden', tab !== 'soundboard');
+      if (el.scenesCard) el.scenesCard.classList.toggle('hidden', tab !== 'scenes');
     };
     el.tabInspectorBtn.addEventListener('click', () => switchSideTab('inspector'));
     el.tabSoundboardBtn.addEventListener('click', () => switchSideTab('soundboard'));
+    if (el.tabScenesBtn) el.tabScenesBtn.addEventListener('click', () => switchSideTab('scenes'));
+
+    // Dedicated Stage Scene List Events
+    if (el.addSceneInput) {
+      el.addSceneInput.addEventListener('change', async (e) => {
+        if (e.target.files?.length && !state.showLocked) {
+          await addSceneFiles(Array.from(e.target.files));
+        }
+        e.target.value = '';
+      });
+    }
+    if (el.sceneDropZone) {
+      el.sceneDropZone.addEventListener('dragover', (e) => {
+        if (state.showLocked) return;
+        e.preventDefault();
+        el.sceneDropZone.classList.add('drag-over');
+      });
+      el.sceneDropZone.addEventListener('dragleave', () => el.sceneDropZone.classList.remove('drag-over'));
+      el.sceneDropZone.addEventListener('drop', async (e) => {
+        el.sceneDropZone.classList.remove('drag-over');
+        if (state.showLocked) return;
+        if (e.dataTransfer?.files?.length) {
+          e.preventDefault();
+          await addSceneFiles(Array.from(e.dataTransfer.files));
+        }
+      });
+    }
+    if (el.sceneGlobalFadeEnable) {
+      el.sceneGlobalFadeEnable.addEventListener('change', () => {
+        state.sceneFadeEnable = el.sceneGlobalFadeEnable.checked;
+        saveState();
+        renderScenes();
+      });
+    }
+    if (el.sceneGlobalFade) {
+      el.sceneGlobalFade.addEventListener('change', () => {
+        state.sceneFade = Math.max(0, Number(el.sceneGlobalFade.value) || 0);
+        saveState();
+      });
+    }
+    if (el.sceneGlobalLoop) {
+      el.sceneGlobalLoop.addEventListener('change', () => {
+        state.sceneLoop = el.sceneGlobalLoop.checked;
+        saveState();
+      });
+    }
+    if (el.bgmOpeningSceneSelect) {
+      el.bgmOpeningSceneSelect.addEventListener('change', () => {
+        if (state.showLocked) return;
+        state.bgm.openingSceneId = el.bgmOpeningSceneSelect.value || '';
+        saveState();
+      });
+    }
 
     // Global Keyboard Shortcuts
     window.addEventListener('keydown', (e) => {

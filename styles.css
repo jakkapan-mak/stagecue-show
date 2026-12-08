@@ -1857,3 +1857,132 @@ body.show-locked #showTitleInput {
   pointer-events: none;
   opacity: 0.6;
 }
+
+
+/* =========================================================================
+   Dedicated Stage Scene List (3rd Sidebar Tab)
+   ========================================================================= */
+.side-tabs.three-tabs {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.side-tabs.three-tabs .side-tab {
+  font-size: 12px;
+  padding: 8px 4px;
+  white-space: nowrap;
+}
+
+.scene-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.scene-opts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.scene-opts label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.scene-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 160px;
+  max-height: 440px;
+  overflow-y: auto;
+}
+
+.scene-list.drag-over {
+  outline: 2px dashed var(--primary);
+  border-radius: 8px;
+}
+
+.scene-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.scene-item.active {
+  border-color: rgba(56, 189, 248, 0.7);
+  background: rgba(56, 189, 248, 0.14);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.2);
+}
+
+.scene-item-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+
+.scene-type-tag {
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.scene-name-input {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 3px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.scene-name-input:focus {
+  background: var(--bg);
+  border-color: var(--primary);
+}
+
+.scene-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+body.show-locked .scene-name-input {
+  pointer-events: none;
+}
+
+.bgm-scene-link {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.bgm-scene-link select {
+  width: 100%;
+}
+
+.visual-name-ellipsis {
+  max-width: 145px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

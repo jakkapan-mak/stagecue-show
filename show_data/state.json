@@ -2,8 +2,8 @@
   "showTitle": "พระอภัยมณี 2026 ",
   "masterVolume": 100,
   "showLocked": true,
-  "standbyIndex": 4,
-  "selectedCueId": "cue_1796373189718_sj7u",
+  "standbyIndex": 0,
+  "selectedCueId": "cue_1796195555180_w60i",
   "cues": [
     {
       "id": "cue_1796195555180_w60i",
@@ -22,7 +22,12 @@
       "autoFollow": "none",
       "postWait": 2,
       "autoFadeOut": true,
-      "endTime": 15
+      "endTime": 15,
+      "visualId": "aud_1796702243744_injegv",
+      "visualName": "gemini_generated_video_b28fdfb1.mp4",
+      "visualBlackout": false,
+      "visualFadeEnable": true,
+      "visualFade": 0.5
     },
     {
       "id": "cue_1796195635775_kzo2",
@@ -41,7 +46,10 @@
       "autoFollow": "none",
       "postWait": 2,
       "endTime": 15,
-      "autoFadeOut": true
+      "autoFadeOut": true,
+      "visualId": "aud_1796702331725_ymf7r8",
+      "visualName": "gemini_generated_video_a9d1f783.mp4",
+      "visualBlackout": false
     },
     {
       "id": "cue_1796196394163_ravl",
@@ -152,7 +160,8 @@
     "volume": 15,
     "loop": true,
     "shuffle": false,
-    "autoDuck": true
+    "autoDuck": true,
+    "openingSceneId": "scn_1796702699464_vudz"
   },
   "soundboard": [
     {
@@ -209,5 +218,22 @@
       "name": "",
       "volume": 100
     }
-  ]
+  ],
+  "scenes": [
+    {
+      "id": "scn_1796702699464_vudz",
+      "name": "gemini_generated_video_b28fdfb1",
+      "mediaId": "aud_1796702699330_unmdg9",
+      "isVideo": true
+    },
+    {
+      "id": "scn_1796703661931_k9fe",
+      "name": "gemini_generated_video_a9d1f783",
+      "mediaId": "aud_1796703661810_cp3hss",
+      "isVideo": true
+    }
+  ],
+  "sceneFadeEnable": true,
+  "sceneFade": 1.5,
+  "sceneLoop": true
 }

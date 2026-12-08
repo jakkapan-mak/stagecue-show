@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StageCue — จอเวที (Stage Display)</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+      font-family: "Noto Sans Thai", "Segoe UI", system-ui, sans-serif;
+      color: #fff;
+    }
+    .stage-root {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      background: #000;
+    }
+    .stage-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      transition: opacity 1.5s ease;
+      pointer-events: none;
+    }
+    .stage-layer.active {
+      opacity: 1;
+    }
+    .stage-layer img,
+    .stage-layer video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .blackout-layer {
+      position: absolute;
+      inset: 0;
+      background: #000;
+      opacity: 0;
+      transition: opacity 1.0s ease;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .blackout-layer.active {
+      opacity: 1;
+    }
+    .idle-hint {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      color: rgba(255, 255, 255, 0.42);
+      z-index: 5;
+      padding: 24px;
+    }
+    .idle-hint.hidden {
+      display: none;
+    }
+    .idle-hint h2 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.72);
+    }
+    .idle-hint p {
+      margin: 0;
+      font-size: 14px;
+    }
+    .fs-btn {
+      margin-top: 14px;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .fs-btn:hover {
+      background: rgba(255,255,255,0.16);
+    }
+  </style>
+</head>
+<body>
+  <div class="stage-root">
+    <div id="layerA" class="stage-layer"></div>
+    <div id="layerB" class="stage-layer"></div>
+    <div id="blackoutLayer" class="blackout-layer"></div>
+
+    <div id="idleHint" class="idle-hint">
+      <div>
+        <h2>📺 StageCue — จอเวที (Stage Display)</h2>
+        <p>ลากหน้าต่างนี้ไปไว้บนจอโปรเจกเตอร์ / จอ LED หลังเวที แล้วกดเต็มจอ (F11)</p>
+        <button id="fsBtn" class="fs-btn" type="button">⛶ ขยายเต็มจอ (Fullscreen)</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const DB_NAME = 'StageCueDB';
+      const DB_VERSION = 1;
+      const AUDIO_STORE = 'audioFiles';
+      const channel = new BroadcastChannel('stagecue_stage_channel');
+
+      const layerA = document.getElementById('layerA');
+      const layerB = document.getElementById('layerB');
+      const blackoutLayer = document.getElementById('blackoutLayer');
+      const idleHint = document.getElementById('idleHint');
+      const fsBtn = document.getElementById('fsBtn');
+
+      let activeLayer = 'A';
+      let currentUrls = { A: null, B: null };
+
+      fsBtn.addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+          document.exitFullscreen().catch(() => {});
+        }
+      });
+
+      function openDB() {
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open(DB_NAME, DB_VERSION);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(AUDIO_STORE)) {
+              db.createObjectStore(AUDIO_STORE, { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function getMediaBlob(id) {
+        try {
+          const db = await openDB();
+          const rec = await new Promise((resolve, reject) => {
+            const tx = db.transaction(AUDIO_STORE, 'readonly');
+            const req = tx.objectStore(AUDIO_STORE).get(id);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => reject(req.error);
+          });
+          if (rec && rec.arrayBuffer) {
+            return { blob: new Blob([rec.arrayBuffer], { type: rec.mime || 'image/jpeg' }), mime: rec.mime || '' };
+          }
+        } catch (_) {}
+
+        // Fallback to server or static show_data
+        for (const url of [`/api/audio/${encodeURIComponent(id)}`, `show_data/audio/${encodeURIComponent(id)}`]) {
+          try {
+            const res = await fetch(url);
+            const ct = res.headers.get('Content-Type') || '';
+            if (res.ok && !ct.includes('text/html')) {
+              const blob = await res.blob();
+              return { blob, mime: ct || blob.type || '' };
+            }
+          } catch (_) {}
+        }
+        return null;
+      }
+
+      async function showMedia(mediaId, fadeSec = 1.5, fit = 'cover', loopVideo = true) {
+        const data = await getMediaBlob(mediaId);
+        if (!data) return;
+
+        idleHint.classList.add('hidden');
+        blackoutLayer.style.transitionDuration = `${fadeSec}s`;
+        blackoutLayer.classList.remove('active');
+
+        const nextKey = activeLayer === 'A' ? 'B' : 'A';
+        const nextEl = nextKey === 'A' ? layerA : layerB;
+        const prevEl = activeLayer === 'A' ? layerA : layerB;
+
+        if (currentUrls[nextKey]) {
+          URL.revokeObjectURL(currentUrls[nextKey]);
+          currentUrls[nextKey] = null;
+        }
+
+        const objUrl = URL.createObjectURL(data.blob);
+        currentUrls[nextKey] = objUrl;
+        nextEl.innerHTML = '';
+        nextEl.style.transitionDuration = `${fadeSec}s`;
+        prevEl.style.transitionDuration = `${fadeSec}s`;
+
+        const isVideo = data.mime.startsWith('video/');
+        if (isVideo) {
+          const vid = document.createElement('video');
+          vid.src = objUrl;
+          vid.muted = true;
+          vid.loop = Boolean(loopVideo);
+          vid.autoplay = true;
+          vid.playsInline = true;
+          vid.style.objectFit = fit;
+          nextEl.appendChild(vid);
+          vid.play().catch(() => {});
+        } else {
+          const img = document.createElement('img');
+          img.src = objUrl;
+          img.style.objectFit = fit;
+          nextEl.appendChild(img);
+        }
+
+        // Trigger crossfade
+        requestAnimationFrame(() => {
+          nextEl.classList.add('active');
+          prevEl.classList.remove('active');
+        });
+
+        activeLayer = nextKey;
+      }
+
+      function setBlackout(active, fadeSec = 1.0) {
+        idleHint.classList.add('hidden');
+        blackoutLayer.style.transitionDuration = `${fadeSec}s`;
+        blackoutLayer.classList.toggle('active', Boolean(active));
+      }
+
+      const LAST_STAGE_KEY = 'stagecue_last_stage_msg';
+
+      channel.addEventListener('message', (e) => {
+        const msg = e.data;
+        if (!msg) return;
+        try { localStorage.setItem(LAST_STAGE_KEY, JSON.stringify(msg)); } catch (_) {}
+        if (msg.type === 'SHOW_MEDIA') {
+          showMedia(msg.mediaId, msg.fadeSec ?? 1.5, msg.fit || 'cover', msg.loopVideo ?? true);
+        } else if (msg.type === 'BLACKOUT') {
+          setBlackout(msg.active, msg.fadeSec ?? 1.0);
+        }
+      });
+
+      // Restore last scene on F5 refresh
+      try {
+        const saved = localStorage.getItem(LAST_STAGE_KEY);
+        if (saved) {
+          const msg = JSON.parse(saved);
+          if (msg.type === 'SHOW_MEDIA' && msg.mediaId) {
+            showMedia(msg.mediaId, 0, msg.fit || 'cover', msg.loopVideo ?? true);
+          } else if (msg.type === 'BLACKOUT') {
+            setBlackout(msg.active, 0);
+          }
+        }
+      } catch (_) {}
+    })();
+  </script>
+</body>
+</html>

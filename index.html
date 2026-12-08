@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20" />
+  <link rel="stylesheet" href="styles.css?v=22" />
 </head>
 <body>
   <div class="app-shell">
@@ -145,6 +145,12 @@
             <span id="activeCountBadge" class="badge">0 กำลังเล่น</span>
           </div>
           <div class="toolbar-right">
+            <button id="openStageBtn" class="btn btn-outline" title="เปิดหน้าต่างจอเวทีสำหรับโปรเจกเตอร์ / จอ LED">
+              📺 จอเวที
+            </button>
+            <button id="stageBlackoutBtn" class="btn btn-outline" title="ดับ/เปิดจอดำบนเวทีชั่วคราว">
+              ⬛ Blackout
+            </button>
             <button id="syncOfflineBtn" class="btn btn-outline" title="โหลดเสียงทั้งหมดเก็บไว้ในเครื่อง เผื่อเน็ตหลุดระหว่างแสดง">
               📥 Sync Offline
             </button>
@@ -194,14 +200,17 @@
         </footer>
       </section>
 
-      <!-- Right Sidebar: Tabbed Inspector & Soundboard -->
+      <!-- Right Sidebar: Tabbed Inspector, Soundboard & Stage Scenes -->
       <aside class="side-panel">
-        <div class="side-tabs" role="tablist">
+        <div class="side-tabs three-tabs" role="tablist">
           <button type="button" id="tabInspectorBtn" class="side-tab active" role="tab" aria-selected="true">
             🎛️ ตั้งค่าคิว
           </button>
           <button type="button" id="tabSoundboardBtn" class="side-tab" role="tab" aria-selected="false">
-            🎹 Soundboard (1–9)
+            🎹 Soundboard
+          </button>
+          <button type="button" id="tabScenesBtn" class="side-tab" role="tab" aria-selected="false">
+            🖼️ ฉากเวที
           </button>
         </div>
 
@@ -310,6 +319,39 @@
               </select>
             </label>
 
+            <!-- Stage Backdrop (Image / Video) -->
+            <div class="trim-box">
+              <div class="trim-header">
+                <span>🖼️ ฉากหลังบนเวที</span>
+                <span id="inspVisualName" class="badge-muted visual-name-ellipsis">ไม่มี</span>
+              </div>
+              <div class="form-row two-col">
+                <label class="btn btn-outline btn-sm file-btn" title="แนบภาพนิ่ง (JPG/PNG) หรือวิดีโอ (MP4/WebM)">
+                  📂 แนบภาพ / VDO
+                  <input id="inspVisualInput" type="file" accept="image/*,video/*" hidden />
+                </label>
+                <button type="button" id="inspClearVisualBtn" class="btn btn-outline btn-sm btn-danger-text">✕ ลบฉาก</button>
+              </div>
+              <div class="form-row two-col">
+                <label class="checkbox-label">
+                  <input id="inspVisualFadeEnable" type="checkbox" checked />
+                  <span>Fade จอ</span>
+                </label>
+                <label class="checkbox-label">
+                  <input id="inspVisualLoop" type="checkbox" checked />
+                  <span>วนซ้ำ VDO</span>
+                </label>
+              </div>
+              <label id="inspVisualFadeWrap">
+                <span>เวลา Fade ภาพ (วินาที)</span>
+                <input id="inspVisualFade" type="number" min="0" max="10" step="0.5" value="1.5" />
+              </label>
+              <label class="checkbox-label">
+                <input id="inspVisualBlackout" type="checkbox" />
+                <span>⬛ ดับจอดำ (Blackout) เมื่อเล่นคิวนี้</span>
+              </label>
+            </div>
+
             <details class="advanced-box">
               <summary>⚙️ ตั้งค่าเพิ่มเติม (แพน L/R, เล่นคิวต่อเนื่อง)</summary>
               <div class="advanced-content">
@@ -356,6 +398,45 @@
           <p class="sb-hint">ลากไฟล์เสียงมาวางบนช่อง หรือคลิก <code>+</code> เพื่อใส่เสียงเอฟเฟกต์ฉุกเฉิน</p>
           <div id="soundboardGrid" class="soundboard-grid"></div>
         </section>
+
+        <!-- Dedicated Stage Backdrop / Scene List -->
+        <section id="scenesCard" class="soundboard-card hidden">
+          <div class="card-header">
+            <h3>รายการฉากเวที (ภาพ / VDO)</h3>
+            <span id="sceneActiveBadge" class="badge-muted">ยังไม่ฉาย</span>
+          </div>
+          <div class="scene-toolbar">
+            <label class="btn btn-primary btn-sm file-btn edit-only">
+              + เพิ่มฉาก (ภาพ / VDO)
+              <input id="addSceneInput" type="file" accept="image/*,video/*" multiple hidden />
+            </label>
+            <div class="scene-opts">
+              <label class="checkbox-label" title="เปิด/ปิดการ Fade เวลาเปลี่ยนฉากหรือ Blackout">
+                <input id="sceneGlobalFadeEnable" type="checkbox" checked />
+                <span>Fade จอ</span>
+              </label>
+              <label id="sceneGlobalFadeWrap" title="เวลาจางเปลี่ยนฉาก (วินาที)">
+                <input id="sceneGlobalFade" type="number" min="0" max="10" step="0.5" value="1.5" style="width:52px;" />
+                <span>วิ</span>
+              </label>
+              <label class="checkbox-label" title="เล่นวิดีโอวนซ้ำ">
+                <input id="sceneGlobalLoop" type="checkbox" checked />
+                <span>Loop VDO</span>
+              </label>
+            </div>
+          </div>
+          <label class="bgm-scene-link">
+            <span>🎵 ฉากที่ฉายอัตโนมัติเมื่อเปิดเพลงคลอ (BGM):</span>
+            <select id="bgmOpeningSceneSelect" class="edit-only">
+              <option value="">ไม่เปิดอัตโนมัติ</option>
+            </select>
+          </label>
+          <div id="sceneDropZone" class="scene-list">
+            <div id="emptySceneState" class="inspector-empty">
+              ลากภาพนิ่ง (JPG/PNG) หรือวิดีโอ (MP4/WebM) มาวางที่นี่ เพื่อจัดคิวฉากหลังแยกจากคิวเสียง
+            </div>
+          </div>
+        </section>
       </aside>
     </main>
   </div>
@@ -375,6 +456,6 @@
 
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
   <input id="padFileInput" type="file" accept="audio/*" hidden />
-  <script src="app.js?v=20"></script>
+  <script src="app.js?v=26"></script>
 </body>
 </html>
