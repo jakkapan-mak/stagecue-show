@@ -350,6 +350,10 @@
                 <input id="inspVisualBlackout" type="checkbox" />
                 <span>⬛ ดับจอดำ (Blackout) เมื่อเล่นคิวนี้</span>
               </label>
+              <label class="checkbox-label" title="แสดงฉากนี้ค้างไว้ตลอดหลังจบคิว ไม่สลับกลับฉากเพลงคลอจนกว่าจะปิดโปรแกรม">
+                <input id="inspVisualHoldFinale" type="checkbox" />
+                <span>🏁 ฉากจบ (แสดงค้างไว้จนปิดโปรแกรม)</span>
+              </label>
             </div>
 
             <details class="advanced-box">
@@ -431,6 +435,10 @@
               <option value="">ไม่เปิดอัตโนมัติ</option>
             </select>
           </label>
+          <label class="checkbox-label" style="margin-bottom:10px;" title="เมื่อคิวเสียงที่มีฉากหลังเล่นจบ ให้สลับกลับมาฉากเพลงคลอด้านบนอัตโนมัติ">
+            <input id="bgmReturnSceneCheck" type="checkbox" />
+            <span>↩️ กลับไปฉากเพลงคลออัตโนมัติเมื่อจบคิวเสียง</span>
+          </label>
           <div id="sceneDropZone" class="scene-list">
             <div id="emptySceneState" class="inspector-empty">
               ลากภาพนิ่ง (JPG/PNG) หรือวิดีโอ (MP4/WebM) มาวางที่นี่ เพื่อจัดคิวฉากหลังแยกจากคิวเสียง
@@ -456,6 +464,6 @@
 
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
   <input id="padFileInput" type="file" accept="audio/*" hidden />
-  <script src="app.js?v=28"></script>
+  <script src="app.js?v=32"></script>
 </body>
 </html>

@@ -337,6 +337,7 @@
     inspVisualFade: document.getElementById('inspVisualFade'),
     inspVisualLoop: document.getElementById('inspVisualLoop'),
     inspVisualBlackout: document.getElementById('inspVisualBlackout'),
+    inspVisualHoldFinale: document.getElementById('inspVisualHoldFinale'),
     inspStartTime: document.getElementById('inspStartTime'),
     inspEndTime: document.getElementById('inspEndTime'),
     inspStartSlider: document.getElementById('inspStartSlider'),
@@ -367,6 +368,7 @@
     sceneDropZone: document.getElementById('sceneDropZone'),
     emptySceneState: document.getElementById('emptySceneState'),
     bgmOpeningSceneSelect: document.getElementById('bgmOpeningSceneSelect'),
+    bgmReturnSceneCheck: document.getElementById('bgmReturnSceneCheck'),
     toastContainer: document.getElementById('toastContainer'),
     pinModal: document.getElementById('pinModal'),
     pinInput: document.getElementById('pinInput'),
@@ -779,22 +781,40 @@
     el.stageBlackoutBtn.textContent = stageBlackout ? '💡 เปิดจอเวที' : '⬛ Blackout';
   }
 
+  function maybeReturnToBgmScene(endedCue) {
+    if (!state.bgm?.returnSceneOnCueEnd || !state.bgm?.openingSceneId) return;
+    if (!endedCue || (!endedCue.visualId && !endedCue.visualBlackout)) return;
+    if (endedCue.visualHoldFinale) return;
+    // Check if any other currently playing cue still owns a visual
+    for (const otherId of activeCues.keys()) {
+      const otherCue = state.cues.find(c => c.id === otherId);
+      if (otherCue && (otherCue.visualId || otherCue.visualBlackout)) return;
+    }
+    playScene(state.bgm.openingSceneId);
+  }
+
+  function sendStageMessage(msg) {
+    const payload = { ...msg, _ts: Date.now() };
+    try { localStorage.setItem('stagecue_last_stage_msg', JSON.stringify(payload)); } catch (_) {}
+    if (stageChannel) stageChannel.postMessage(payload);
+  }
+
   function triggerCueVisual(cue) {
-    if (!stageChannel || !cue) return;
+    if (!cue) return;
     const fadeSec = (cue.visualFadeEnable === false) ? 0 : Number(cue.visualFade ?? 1.5);
     if (cue.visualBlackout) {
       stageBlackout = true;
       updateBlackoutBtn();
-      stageChannel.postMessage({ type: 'BLACKOUT', active: true, fadeSec });
+      sendStageMessage({ type: 'BLACKOUT', active: true, fadeSec });
     } else if (cue.visualId) {
       stageBlackout = false;
       updateBlackoutBtn();
-      stageChannel.postMessage({
+      sendStageMessage({
         type: 'SHOW_MEDIA',
         mediaId: cue.visualId,
         fadeSec,
         fit: 'cover',
-        loopVideo: cue.visualLoop ?? true
+        loopVideo: cue.visualHoldFinale ? false : (cue.visualLoop ?? true)
       });
     }
   }
@@ -886,6 +906,7 @@
         updateBgmGain(0.8);
         renderCueList();
         renderNowPlaying();
+        maybeReturnToBgmScene(cue);
         if (cue.autoFollow === 'after_end') {
           triggerFollowNext(cue.id);
         }
@@ -921,6 +942,7 @@
     updateBgmGain(0.8);
     renderCueList();
     renderNowPlaying();
+    maybeReturnToBgmScene(cue);
   }
 
   function triggerGo() {
@@ -1191,6 +1213,7 @@
       if (!cue.audioId && !cue.visualId && !cue.visualBlackout) badges.push('⏳ รอใส่ไฟล์เสียง');
       if (cue.visualBlackout) badges.push('⬛ Blackout');
       else if (cue.visualId) badges.push(`🖼️ ${cue.visualName || 'ฉากหลัง'}`);
+      if (cue.visualHoldFinale) badges.push('🏁 ฉากจบ');
       if (isTrimmed) badges.push(`✂️ ${formatTime(st)}–${formatTime(en || cue.duration)}`);
       if (cue.loop) badges.push('Loop');
       if (cue.stopOthers) badges.push('Stop Others');
@@ -1326,6 +1349,7 @@
     el.inspVisualFade.value = cue.visualFade ?? 1.5;
     el.inspVisualLoop.checked = cue.visualLoop ?? true;
     el.inspVisualBlackout.checked = Boolean(cue.visualBlackout);
+    if (el.inspVisualHoldFinale) el.inspVisualHoldFinale.checked = Boolean(cue.visualHoldFinale);
     el.inspAutoFollow.value = cue.autoFollow || 'none';
     el.inspPostWait.value = cue.postWait ?? 2;
     el.inspPostWaitWrap.style.opacity = el.inspAutoFollow.value === 'after_delay' ? '1' : '0.45';
@@ -1438,6 +1462,15 @@
     el.inspVisualBlackout.addEventListener('change', () => updateCue(c => {
       c.visualBlackout = el.inspVisualBlackout.checked;
     }));
+    if (el.inspVisualHoldFinale) {
+      el.inspVisualHoldFinale.addEventListener('change', () => updateCue(c => {
+        c.visualHoldFinale = el.inspVisualHoldFinale.checked;
+        if (c.visualHoldFinale) {
+          c.visualLoop = false;
+          if (el.inspVisualLoop) el.inspVisualLoop.checked = false;
+        }
+      }));
+    }
     el.inspAutoFollow.addEventListener('change', () => updateCue(c => {
       c.autoFollow = el.inspAutoFollow.value;
       el.inspPostWaitWrap.style.opacity = c.autoFollow === 'after_delay' ? '1' : '0.45';
@@ -1919,15 +1952,13 @@
     activeSceneId = scene.id;
     stageBlackout = false;
     updateBlackoutBtn();
-    if (stageChannel) {
-      stageChannel.postMessage({
-        type: 'SHOW_MEDIA',
-        mediaId: scene.mediaId,
-        fadeSec: getEffectiveSceneFade(),
-        fit: 'cover',
-        loopVideo: state.sceneLoop ?? true
-      });
-    }
+    sendStageMessage({
+      type: 'SHOW_MEDIA',
+      mediaId: scene.mediaId,
+      fadeSec: getEffectiveSceneFade(),
+      fit: 'cover',
+      loopVideo: state.sceneLoop ?? true
+    });
     renderScenes();
     showToast(`🖼️ ฉายฉาก: ${scene.name}`, 'info');
   }
@@ -1975,6 +2006,9 @@
         el.bgmOpeningSceneSelect.appendChild(opt);
       });
       el.bgmOpeningSceneSelect.value = scenes.some(s => s.id === currentVal) ? currentVal : '';
+    }
+    if (el.bgmReturnSceneCheck) {
+      el.bgmReturnSceneCheck.checked = Boolean(state.bgm.returnSceneOnCueEnd);
     }
 
     // Clear existing items except emptySceneState
@@ -2152,9 +2186,7 @@
         stageBlackout = !stageBlackout;
         updateBlackoutBtn();
         renderScenes();
-        if (stageChannel) {
-          stageChannel.postMessage({ type: 'BLACKOUT', active: stageBlackout, fadeSec: getEffectiveSceneFade() });
-        }
+        sendStageMessage({ type: 'BLACKOUT', active: stageBlackout, fadeSec: getEffectiveSceneFade() });
       });
     }
 
@@ -2437,6 +2469,16 @@
       el.bgmOpeningSceneSelect.addEventListener('change', () => {
         if (state.showLocked) return;
         state.bgm.openingSceneId = el.bgmOpeningSceneSelect.value || '';
+        saveState();
+      });
+    }
+    if (el.bgmReturnSceneCheck) {
+      el.bgmReturnSceneCheck.addEventListener('change', () => {
+        if (state.showLocked) {
+          el.bgmReturnSceneCheck.checked = Boolean(state.bgm.returnSceneOnCueEnd);
+          return;
+        }
+        state.bgm.returnSceneOnCueEnd = el.bgmReturnSceneCheck.checked;
         saveState();
       });
     }

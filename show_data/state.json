@@ -2,8 +2,8 @@
   "showTitle": "พระอภัยมณี 2026 ",
   "masterVolume": 100,
   "showLocked": true,
-  "standbyIndex": 0,
-  "selectedCueId": "cue_1796195555180_w60i",
+  "standbyIndex": 6,
+  "selectedCueId": "cue_1796279902475_cf2l",
   "cues": [
     {
       "id": "cue_1796195555180_w60i",
@@ -23,8 +23,8 @@
       "postWait": 2,
       "autoFadeOut": true,
       "endTime": 15,
-      "visualId": "aud_1796702243744_injegv",
-      "visualName": "gemini_generated_video_b28fdfb1.mp4",
+      "visualId": "aud_1796710682348_yngxub",
+      "visualName": "เกาะแก้วพิสดาร.mp4",
       "visualBlackout": false,
       "visualFadeEnable": true,
       "visualFade": 0.5
@@ -47,8 +47,8 @@
       "postWait": 2,
       "endTime": 15,
       "autoFadeOut": true,
-      "visualId": "aud_1796702331725_ymf7r8",
-      "visualName": "gemini_generated_video_a9d1f783.mp4",
+      "visualId": "aud_1796712658281_5ddbo5",
+      "visualName": "เปิดตัวผีเสื้อ.mp4",
       "visualBlackout": false
     },
     {
@@ -68,7 +68,10 @@
       "autoFollow": "none",
       "postWait": 2,
       "autoFadeOut": true,
-      "endTime": 15
+      "endTime": 15,
+      "visualId": "aud_1796710692083_skhctb",
+      "visualName": "ท้องทะเล.mp4",
+      "visualBlackout": false
     },
     {
       "id": "cue_1796194419838_3vob",
@@ -87,7 +90,10 @@
       "autoFollow": "none",
       "postWait": 2,
       "autoFadeOut": true,
-      "preSignal": "count4"
+      "preSignal": "count4",
+      "visualId": "aud_1796713287448_orf4hj",
+      "visualName": "เปิดศึกชิง.mp4",
+      "visualBlackout": false
     },
     {
       "id": "cue_1796373189718_sj7u",
@@ -107,7 +113,11 @@
       "postWait": 2,
       "startTime": 20,
       "endTime": 27,
-      "autoFadeOut": true
+      "autoFadeOut": true,
+      "visualId": "aud_1796713355447_ku6pgn",
+      "visualName": "เกาะแก้วพิสดาร.mp4",
+      "visualBlackout": false,
+      "visualHoldFinale": false
     },
     {
       "id": "cue_1796196530820_2lbl",
@@ -126,7 +136,10 @@
       "autoFollow": "none",
       "postWait": 2,
       "autoFadeOut": true,
-      "endTime": 15
+      "endTime": 15,
+      "visualId": "aud_1796714731592_eat2f2",
+      "visualName": "เปิดตัวสุทรสาคร.mp4",
+      "visualBlackout": false
     },
     {
       "id": "cue_1796279902475_cf2l",
@@ -145,7 +158,13 @@
       "autoFollow": "none",
       "postWait": 2,
       "endTime": 7,
-      "autoFadeOut": true
+      "autoFadeOut": true,
+      "visualId": "aud_1796715318688_3fc25b",
+      "visualName": "End.mp4",
+      "visualBlackout": false,
+      "visualHoldFinale": true,
+      "visualLoop": false,
+      "visualFadeEnable": true
     }
   ],
   "bgm": {
@@ -161,7 +180,8 @@
     "loop": true,
     "shuffle": false,
     "autoDuck": true,
-    "openingSceneId": "scn_1796702699464_vudz"
+    "openingSceneId": "scn_1796702699464_vudz",
+    "returnSceneOnCueEnd": true
   },
   "soundboard": [
     {
@@ -222,14 +242,8 @@
   "scenes": [
     {
       "id": "scn_1796702699464_vudz",
-      "name": "gemini_generated_video_b28fdfb1",
+      "name": "เกาะแก้วพิสดาร",
       "mediaId": "aud_1796702699330_unmdg9",
-      "isVideo": true
-    },
-    {
-      "id": "scn_1796703661931_k9fe",
-      "name": "gemini_generated_video_a9d1f783",
-      "mediaId": "aud_1796703661810_cp3hss",
       "isVideo": true
     }
   ],

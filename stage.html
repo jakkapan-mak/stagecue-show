@@ -121,6 +121,7 @@
 
       let activeLayer = 'A';
       let currentUrls = { A: null, B: null };
+      let clearTimers = { A: null, B: null };
 
       fsBtn.addEventListener('click', () => {
         if (!document.fullscreenElement) {
@@ -203,8 +204,18 @@
         blackoutLayer.classList.remove('active');
 
         const nextKey = activeLayer === 'A' ? 'B' : 'A';
+        const prevKey = activeLayer;
         const nextEl = nextKey === 'A' ? layerA : layerB;
-        const prevEl = activeLayer === 'A' ? layerA : layerB;
+        const prevEl = prevKey === 'A' ? layerA : layerB;
+
+        if (clearTimers[nextKey]) {
+          clearTimeout(clearTimers[nextKey]);
+          clearTimers[nextKey] = null;
+        }
+        if (clearTimers[prevKey]) {
+          clearTimeout(clearTimers[prevKey]);
+          clearTimers[prevKey] = null;
+        }
 
         if (currentUrls[nextKey]) {
           URL.revokeObjectURL(currentUrls[nextKey]);
@@ -214,15 +225,23 @@
         const objUrl = URL.createObjectURL(data.blob);
         currentUrls[nextKey] = objUrl;
         nextEl.innerHTML = '';
+        nextEl.classList.remove('active');
         nextEl.style.transitionDuration = `${fadeSec}s`;
         prevEl.style.transitionDuration = `${fadeSec}s`;
+        nextEl.style.zIndex = '2';
+        prevEl.style.zIndex = '1';
 
         const isVideo = (data.mime || '').startsWith('video/') || /\.(mp4|webm|mov)$/i.test(data.name || '');
         if (isVideo) {
           const vid = document.createElement('video');
           vid.src = objUrl;
           vid.muted = true;
-          vid.loop = Boolean(loopVideo);
+          if (loopVideo) {
+            vid.loop = true;
+          } else {
+            vid.loop = false;
+            vid.addEventListener('ended', () => vid.pause());
+          }
           vid.autoplay = true;
           vid.playsInline = true;
           vid.style.objectFit = fit;
@@ -235,11 +254,17 @@
           nextEl.appendChild(img);
         }
 
-        // Trigger crossfade
-        requestAnimationFrame(() => {
-          nextEl.classList.add('active');
-          prevEl.classList.remove('active');
-        });
+        // Force reflow and crossfade immediately (works even when window is unfocused)
+        void nextEl.offsetWidth;
+        nextEl.classList.add('active');
+        prevEl.classList.remove('active');
+
+        clearTimers[prevKey] = setTimeout(() => {
+          if (!prevEl.classList.contains('active')) {
+            prevEl.innerHTML = '';
+          }
+          clearTimers[prevKey] = null;
+        }, Math.max(100, fadeSec * 1000 + 200));
 
         activeLayer = nextKey;
       }
@@ -251,15 +276,24 @@
       }
 
       const LAST_STAGE_KEY = 'stagecue_last_stage_msg';
+      let lastHandledTs = 0;
 
-      channel.addEventListener('message', (e) => {
-        const msg = e.data;
+      function handleStageMsg(msg) {
         if (!msg) return;
+        if (msg._ts && msg._ts === lastHandledTs) return;
+        if (msg._ts) lastHandledTs = msg._ts;
         try { localStorage.setItem(LAST_STAGE_KEY, JSON.stringify(msg)); } catch (_) {}
         if (msg.type === 'SHOW_MEDIA') {
           showMedia(msg.mediaId, msg.fadeSec ?? 1.5, msg.fit || 'cover', msg.loopVideo ?? true);
         } else if (msg.type === 'BLACKOUT') {
           setBlackout(msg.active, msg.fadeSec ?? 1.0);
+        }
+      }
+
+      channel.addEventListener('message', (e) => handleStageMsg(e.data));
+      window.addEventListener('storage', (e) => {
+        if (e.key === LAST_STAGE_KEY && e.newValue) {
+          try { handleStageMsg(JSON.parse(e.newValue)); } catch (_) {}
         }
       });
 
